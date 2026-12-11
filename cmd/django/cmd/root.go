@@ -7,6 +7,8 @@ import (
 	"fmt"
 	cobra "github.com/spf13/cobra"
 	cli "github.com/threeport/threeport/pkg/cli/v0"
+	kube "github.com/threeport/threeport/pkg/kube/v0"
+	tp_installer "github.com/threeport/threeport/pkg/threeport-installer/v0"
 	"os"
 )
 
@@ -21,6 +23,18 @@ var rootCmd = &cobra.Command{
 }
 
 func Execute() {
+	// A person running the plugin acts on GKE clusters with their own Google
+	// credentials, as tptctl does. tptctl starts the plugin as a separate
+	// process, which is a controller to the kube package until it is told
+	// otherwise, so it has to say so here.
+	//
+	// The control plane's install job runs this same binary as the
+	// controller's service account. It is not a person, so it keeps the
+	// controller policy.
+	if os.Getenv(tp_installer.ModuleInstallJobEnv) == "" {
+		kube.AuthenticateToGkeAsOperator()
+	}
+
 	if err := rootCmd.Execute(); err != nil {
 		cli.Error("", err)
 		os.Exit(1)
