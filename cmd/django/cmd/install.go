@@ -15,10 +15,12 @@ import (
 )
 
 var (
-	debug                 bool
-	controlPlaneImageRepo string
-	controlPlaneImageTag  string
-	imagePullSecretFile   string
+	debug                   bool
+	controlPlaneImageRepo   string
+	controlPlaneImageTag    string
+	installControlPlaneName string
+	moduleNamespace         string
+	imagePullSecretFile     string
 )
 
 // installCmd represents the install command
@@ -60,6 +62,26 @@ var installCmd = &cobra.Command{
 			os.Exit(1)
 		}
 
+		// record the install on a child when this command is pointed at a parent
+		delegated, err := cli.InstallThroughController(
+			apiClient,
+			apiEndpoint,
+			encryptionKey,
+			installControlPlaneName,
+			"threeport.io/django-module-api",
+			controlPlaneImageRepo,
+			controlPlaneImageTag,
+			moduleNamespace,
+		)
+		if err != nil {
+			cli.Error("failed to install module", err)
+			os.Exit(1)
+		}
+		if delegated {
+			cli.Complete("module install started")
+			return
+		}
+
 		// determine if auth is enabled on control plane
 		authEnabled, err := threeportConfig.GetThreeportAuthEnabled(requestedControlPlane)
 		if err != nil {
@@ -89,6 +111,10 @@ var installCmd = &cobra.Command{
 		inst.ApiClient = apiClient
 		inst.ApiEndpoint = apiEndpoint
 		inst.ImagePullSecretFile = imagePullSecretFile
+		// use a module namespace when the flag names one
+		if moduleNamespace != "" {
+			inst.ModuleNamespace = moduleNamespace
+		}
 
 		// install extension module
 		if err := inst.InstallDjangoModule(); err != nil {
@@ -119,6 +145,14 @@ func init() {
 	installCmd.Flags().StringVarP(
 		&controlPlaneImageTag,
 		"control-plane-image-tag", "t", version.GetVersion(), "Image tag for threeport control plane images.",
+	)
+	installCmd.Flags().StringVar(
+		&installControlPlaneName,
+		"control-plane-name", "", "Name of a child control plane. Empty installs on the connected control plane.",
+	)
+	installCmd.Flags().StringVar(
+		&moduleNamespace,
+		"module-namespace", "", "Kubernetes namespace to install the module into. Empty uses threeport- followed by the module name.",
 	)
 	installCmd.Flags().StringVar(
 		&imagePullSecretFile,

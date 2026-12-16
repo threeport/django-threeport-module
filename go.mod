@@ -18,7 +18,7 @@ require (
 	github.com/stretchr/testify v1.11.1
 	github.com/swaggo/echo-swagger v1.4.1
 	github.com/swaggo/swag v1.16.6
-	github.com/threeport/threeport v0.7.0-rc.10
+	github.com/threeport/threeport v0.7.0
 	go.uber.org/zap v1.27.1
 	gorm.io/driver/postgres v1.5.11
 	gorm.io/gorm v1.25.12
