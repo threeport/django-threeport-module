@@ -275,6 +275,11 @@ it against the child, so it returns as soon as the install has started rather
 than when the module is running. Without `--control-plane-name` the module is
 installed on the control plane you are connected to.
 
+The parent hands the child only the image namespace, image tag and module
+namespace, so `--debug` and `--image-pull-secret-file` are refused together with
+`--control-plane-name` rather than ignored. For a child that pulls from a private
+registry, install directly while connected to the child.
+
 `--module-namespace` installs the module into a Kubernetes namespace other than
 the default, `threeport-django`. The control plane passes it to this plugin
 itself when a module is not in its default namespace, so the flag has to exist

@@ -12,6 +12,7 @@ import (
 	client "github.com/threeport/threeport/pkg/client/v0"
 	kube "github.com/threeport/threeport/pkg/kube/v0"
 	"os"
+	"strings"
 )
 
 var (
@@ -59,6 +60,16 @@ var installCmd = &cobra.Command{
 		encryptionKey, err := threeportConfig.GetThreeportEncryptionKey(requestedControlPlane)
 		if err != nil {
 			cli.Error("failed to get Threeport API encryption key", err)
+			os.Exit(1)
+		}
+
+		// settings a delegated install cannot carry are refused, not dropped
+		if err := checkDelegatedInstallFlags(
+			installControlPlaneName,
+			debug,
+			imagePullSecretFile,
+		); err != nil {
+			cli.Error("failed to install module", err)
 			os.Exit(1)
 		}
 
@@ -127,6 +138,32 @@ var installCmd = &cobra.Command{
 	Short:        "Install the Django module to an existing Threeport control plane",
 	SilenceUsage: true,
 	Use:          "install",
+}
+
+// checkDelegatedInstallFlags refuses flags that an install on a named control plane
+// would silently lose. The parent records only the image namespace, image tag and
+// module namespace, and its install job runs the install with just those, so
+// --debug and --image-pull-secret-file never reach the child. The secret file is also
+// a path on this machine. This is the scaffold's own addition: threeport-sdk gen does
+// not emit it.
+func checkDelegatedInstallFlags(controlPlaneName string, debug bool, imagePullSecretFile string) error {
+	if controlPlaneName == "" {
+		return nil
+	}
+	var unsupported []string
+	if debug {
+		unsupported = append(unsupported, "--debug")
+	}
+	if imagePullSecretFile != "" {
+		unsupported = append(unsupported, "--image-pull-secret-file")
+	}
+	if len(unsupported) == 0 {
+		return nil
+	}
+	return fmt.Errorf(
+		"%s cannot be used with --control-plane-name: an install on a child control plane is run by the parent and does not carry them",
+		strings.Join(unsupported, " and "),
+	)
 }
 
 func init() {
