@@ -202,29 +202,6 @@ func DjangoInstanceReconciler(r *controller.Reconciler) {
 						operationErr,
 						&log,
 					)
-					// stop requeueing once the operation has been failing for longer than the retry bound
-					if r.RecordFailure(djangoInstance, string(notif.Operation)) {
-						giveUpMsg := event.GiveUpNote(
-							"failed to reconcile created django instance object",
-							controller.DefaultMaxReconcileDuration,
-							operationErr,
-						)
-						log.Error(operationErr, giveUpMsg)
-						if recordErr := r.EventsRecorder.RecordEvent(
-							&tpapi_v0.Event{
-								Note:   util.Ptr(giveUpMsg),
-								Reason: util.Ptr(event.ReasonCreateFailed),
-								Type:   util.Ptr(event.TypeWarning),
-							},
-							djangoInstance.GetId(),
-							djangoInstance.GetFullyQualifiedType(),
-						); recordErr != nil {
-							log.Error(recordErr, "failed to record give-up event")
-						}
-						r.ClearFailure(djangoInstance, string(notif.Operation))
-						r.ReleaseLock(djangoInstance, lockReleased, msg, true)
-						continue
-					}
 					r.UnlockAndRequeue(
 						djangoInstance,
 						requeueDelay,
@@ -233,8 +210,7 @@ func DjangoInstanceReconciler(r *controller.Reconciler) {
 					)
 					continue
 				}
-				r.ClearFailure(djangoInstance, string(notif.Operation))
-				if customRequeueDelay != 0 {
+				if customRequeueDelay != controller.Done {
 					log.Info("create requeued for future reconciliation")
 					r.UnlockAndRequeue(
 						djangoInstance,
@@ -291,29 +267,6 @@ func DjangoInstanceReconciler(r *controller.Reconciler) {
 						operationErr,
 						&log,
 					)
-					// stop requeueing once the operation has been failing for longer than the retry bound
-					if r.RecordFailure(djangoInstance, string(notif.Operation)) {
-						giveUpMsg := event.GiveUpNote(
-							"failed to reconcile updated django instance object",
-							controller.DefaultMaxReconcileDuration,
-							operationErr,
-						)
-						log.Error(operationErr, giveUpMsg)
-						if recordErr := r.EventsRecorder.RecordEvent(
-							&tpapi_v0.Event{
-								Note:   util.Ptr(giveUpMsg),
-								Reason: util.Ptr(event.ReasonUpdateFailed),
-								Type:   util.Ptr(event.TypeWarning),
-							},
-							djangoInstance.GetId(),
-							djangoInstance.GetFullyQualifiedType(),
-						); recordErr != nil {
-							log.Error(recordErr, "failed to record give-up event")
-						}
-						r.ClearFailure(djangoInstance, string(notif.Operation))
-						r.ReleaseLock(djangoInstance, lockReleased, msg, true)
-						continue
-					}
 					r.UnlockAndRequeue(
 						djangoInstance,
 						requeueDelay,
@@ -322,8 +275,7 @@ func DjangoInstanceReconciler(r *controller.Reconciler) {
 					)
 					continue
 				}
-				r.ClearFailure(djangoInstance, string(notif.Operation))
-				if customRequeueDelay != 0 {
+				if customRequeueDelay != controller.Done {
 					log.Info("update requeued for future reconciliation")
 					r.UnlockAndRequeue(
 						djangoInstance,
@@ -393,29 +345,6 @@ func DjangoInstanceReconciler(r *controller.Reconciler) {
 						operationErr,
 						&log,
 					)
-					// stop requeueing once the operation has been failing for longer than the retry bound
-					if r.RecordFailure(djangoInstance, string(notif.Operation)) {
-						giveUpMsg := event.GiveUpNote(
-							"failed to reconcile deleted django instance object",
-							controller.DefaultMaxReconcileDuration,
-							operationErr,
-						)
-						log.Error(operationErr, giveUpMsg)
-						if recordErr := r.EventsRecorder.RecordEvent(
-							&tpapi_v0.Event{
-								Note:   util.Ptr(giveUpMsg),
-								Reason: util.Ptr(event.ReasonDeleteFailed),
-								Type:   util.Ptr(event.TypeWarning),
-							},
-							djangoInstance.GetId(),
-							djangoInstance.GetFullyQualifiedType(),
-						); recordErr != nil {
-							log.Error(recordErr, "failed to record give-up event")
-						}
-						r.ClearFailure(djangoInstance, string(notif.Operation))
-						r.ReleaseLock(djangoInstance, lockReleased, msg, true)
-						continue
-					}
 					r.UnlockAndRequeue(
 						djangoInstance,
 						requeueDelay,
@@ -424,8 +353,7 @@ func DjangoInstanceReconciler(r *controller.Reconciler) {
 					)
 					continue
 				}
-				r.ClearFailure(djangoInstance, string(notif.Operation))
-				if customRequeueDelay != 0 {
+				if customRequeueDelay != controller.Done {
 					log.Info("delete requeued for future reconciliation")
 					r.UnlockAndRequeue(
 						djangoInstance,

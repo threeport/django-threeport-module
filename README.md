@@ -219,7 +219,7 @@ subdomain attached to an instance.
 
 ## Threeport version
 
-This module is pinned to Threeport `v0.7.0-rc.10`. The SDK that generates it
+This module is pinned to Threeport `v0.7.0`. The SDK that generates it
 emits calls to `ProcessCoreTaggedFields*`, which do not exist in `v0.6.1`.
 
 The installer copies secrets from the control plane it is installing into,
@@ -258,8 +258,34 @@ tptctl django install -r localhost:5001
 dev images are in the local registry.
 
 The install goes into the control plane your current `tptctl` context is
-connected to, in whatever Kubernetes namespace that control plane runs. There is
-no flag for it, so make the target control plane current before installing.
+connected to, in whatever Kubernetes namespace that control plane runs. Make the
+target control plane current before installing.
+
+#### Installing on a child control plane
+
+A child control plane is installed through its parent. Connect to the parent and
+name the child:
+
+```bash
+tptctl django install --control-plane-name my-child
+```
+
+The command records the install on the parent, and the parent's controller runs
+it against the child, so it returns as soon as the install has started rather
+than when the module is running. Without `--control-plane-name` the module is
+installed on the control plane you are connected to.
+
+The parent hands the child only the image namespace, image tag and module
+namespace, so `--debug` and `--image-pull-secret-file` are refused together with
+`--control-plane-name` rather than ignored. For a child that pulls from a private
+registry, install directly while connected to the child.
+
+`--module-namespace` installs the module into a Kubernetes namespace other than
+the default, `threeport-django`. The control plane passes it to this plugin
+itself when a module is not in its default namespace, so the flag has to exist
+even if you never type it. Both flags come from the install command that
+`threeport-sdk gen` scaffolds; this module's copy was regenerated with
+Threeport `v0.7.0`.
 
 ### 3. Deploy an application
 
@@ -332,7 +358,7 @@ pin in `go.mod`; check with `threeport-sdk version`. To build it from the pinned
 tag:
 
 ```bash
-GOBIN=$(mktemp -d) go install github.com/threeport/threeport/cmd/sdk@v0.7.0-rc.10
+GOBIN=$(mktemp -d) go install github.com/threeport/threeport/cmd/sdk@v0.7.0
 ```
 
 That binary is named `sdk`; rename it to `threeport-sdk` or call it as is. `go
