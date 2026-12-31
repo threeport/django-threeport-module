@@ -3,8 +3,8 @@
 package routes
 
 import (
-	handlers "django-threeport-module/pkg/api-server/v0/handlers"
 	echo "github.com/labstack/echo/v4"
+	handlers "github.com/threeport/django-threeport-module/pkg/api-server/v0/handlers"
 )
 
 // AddRoutes adds routes for all objects of a particular API version.

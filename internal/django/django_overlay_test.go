@@ -10,7 +10,7 @@ import (
 	kube "github.com/threeport/threeport/pkg/kube/v0"
 	"sigs.k8s.io/yaml"
 
-	v0 "django-threeport-module/pkg/api/v0"
+	v0 "github.com/threeport/django-threeport-module/pkg/api/v0"
 )
 
 type renderedEnv struct {

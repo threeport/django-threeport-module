@@ -3,11 +3,11 @@
 package handlers
 
 import (
-	notif "django-threeport-module/internal/django/notif"
-	api_v0 "django-threeport-module/pkg/api/v0"
 	"errors"
 	"fmt"
 	echo "github.com/labstack/echo/v4"
+	notif "github.com/threeport/django-threeport-module/internal/django/notif"
+	api_v0 "github.com/threeport/django-threeport-module/pkg/api/v0"
 	tpapiserver_lib "github.com/threeport/threeport/pkg/api-server/lib/v0"
 	tphandlers_v0 "github.com/threeport/threeport/pkg/api-server/v0/handlers"
 	tpapi_v0_lib "github.com/threeport/threeport/pkg/api/lib/v0"

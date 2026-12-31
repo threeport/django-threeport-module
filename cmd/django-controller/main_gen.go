@@ -4,15 +4,15 @@ package main
 
 import (
 	"context"
-	django "django-threeport-module/internal/django"
-	notif "django-threeport-module/internal/django/notif"
-	version "django-threeport-module/internal/version"
 	"fmt"
 	logr "github.com/go-logr/logr"
 	zapr "github.com/go-logr/zapr"
 	uuid "github.com/google/uuid"
 	flag "github.com/namsral/flag"
 	natsgo "github.com/nats-io/nats.go"
+	django "github.com/threeport/django-threeport-module/internal/django"
+	notif "github.com/threeport/django-threeport-module/internal/django/notif"
+	version "github.com/threeport/django-threeport-module/internal/version"
 	tpclient_lib "github.com/threeport/threeport/pkg/client/lib/v0"
 	controller "github.com/threeport/threeport/pkg/controller/v0"
 	encryption "github.com/threeport/threeport/pkg/encryption/v0"

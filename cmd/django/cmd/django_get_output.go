@@ -3,8 +3,8 @@
 package cmd
 
 import (
-	config_v0 "django-threeport-module/pkg/config/v0"
 	"fmt"
+	config_v0 "github.com/threeport/django-threeport-module/pkg/config/v0"
 	"os"
 	"strconv"
 	"text/tabwriter"

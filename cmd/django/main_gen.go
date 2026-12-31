@@ -2,7 +2,7 @@
 
 package main
 
-import cmd "django-threeport-module/cmd/django/cmd"
+import cmd "github.com/threeport/django-threeport-module/cmd/django/cmd"
 
 func main() {
 	cmd.Execute()

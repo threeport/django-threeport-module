@@ -7,7 +7,7 @@ import (
 
 	kube "github.com/threeport/threeport/pkg/kube/v0"
 
-	v0 "django-threeport-module/pkg/api/v0"
+	v0 "github.com/threeport/django-threeport-module/pkg/api/v0"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 

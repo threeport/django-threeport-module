@@ -5,9 +5,9 @@ package migrations
 import (
 	"context"
 	"database/sql"
-	v0 "django-threeport-module/pkg/api/v0"
 	"fmt"
 	goose "github.com/pressly/goose/v3"
+	v0 "github.com/threeport/django-threeport-module/pkg/api/v0"
 )
 
 func init() {

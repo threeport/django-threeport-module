@@ -3,9 +3,9 @@
 package routes
 
 import (
-	handlers "django-threeport-module/pkg/api-server/v0/handlers"
-	v0 "django-threeport-module/pkg/api/v0"
 	echo "github.com/labstack/echo/v4"
+	handlers "github.com/threeport/django-threeport-module/pkg/api-server/v0/handlers"
+	v0 "github.com/threeport/django-threeport-module/pkg/api/v0"
 )
 
 // DjangoDefinitionRoutes sets up all routes for the DjangoDefinition handlers.

@@ -3,8 +3,8 @@
 package routes
 
 import (
-	handlers "django-threeport-module/pkg/api-server/v0/handlers"
 	echo "github.com/labstack/echo/v4"
+	handlers "github.com/threeport/django-threeport-module/pkg/api-server/v0/handlers"
 	tp_routes "github.com/threeport/threeport/pkg/api-server/v0/routes"
 )
 

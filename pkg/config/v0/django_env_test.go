@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	api_v0 "django-threeport-module/pkg/api/v0"
+	api_v0 "github.com/threeport/django-threeport-module/pkg/api/v0"
 )
 
 func TestValidateEnvVars(t *testing.T) {

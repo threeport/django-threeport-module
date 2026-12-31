@@ -3,9 +3,9 @@
 package cmd
 
 import (
-	version "django-threeport-module/internal/version"
 	"fmt"
 	cobra "github.com/spf13/cobra"
+	version "github.com/threeport/django-threeport-module/internal/version"
 )
 
 // versionCmd represents the version command for the Django plugin

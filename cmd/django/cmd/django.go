@@ -3,10 +3,10 @@
 package cmd
 
 import (
-	config_v0 "django-threeport-module/pkg/config/v0"
 	"errors"
 	"fmt"
 	cobra "github.com/spf13/cobra"
+	config_v0 "github.com/threeport/django-threeport-module/pkg/config/v0"
 	tptctl_cmd "github.com/threeport/threeport/cmd/tptctl/cmd"
 	cli "github.com/threeport/threeport/pkg/cli/v0"
 	"os"

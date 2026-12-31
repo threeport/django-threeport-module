@@ -1,4 +1,4 @@
-module django-threeport-module
+module github.com/threeport/django-threeport-module
 
 go 1.27.1
 

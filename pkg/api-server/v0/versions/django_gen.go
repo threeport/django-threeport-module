@@ -3,8 +3,8 @@
 package versions
 
 import (
-	apiserver_v0 "django-threeport-module/pkg/api-server/v0"
-	api_v0 "django-threeport-module/pkg/api/v0"
+	apiserver_v0 "github.com/threeport/django-threeport-module/pkg/api-server/v0"
+	api_v0 "github.com/threeport/django-threeport-module/pkg/api/v0"
 	tpapiserver_lib "github.com/threeport/threeport/pkg/api-server/lib/v0"
 	tpapi_lib "github.com/threeport/threeport/pkg/api/lib/v0"
 	"reflect"
