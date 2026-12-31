@@ -3,10 +3,10 @@
 package main
 
 import (
-	version "django-threeport-module/internal/version"
-	installer "django-threeport-module/pkg/installer/v0"
 	"fmt"
 	mg "github.com/magefile/mage/mg"
+	version "github.com/threeport/django-threeport-module/internal/version"
+	installer "github.com/threeport/django-threeport-module/pkg/installer/v0"
 	cli "github.com/threeport/threeport/pkg/cli/v0"
 	tptdev "github.com/threeport/threeport/pkg/threeport-installer/v0/tptdev"
 	util "github.com/threeport/threeport/pkg/util/v0"

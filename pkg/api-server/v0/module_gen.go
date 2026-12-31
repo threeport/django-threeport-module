@@ -3,10 +3,10 @@
 package v0
 
 import (
-	routes "django-threeport-module/pkg/api-server/v0/routes"
-	api_v0 "django-threeport-module/pkg/api/v0"
 	"errors"
 	"fmt"
+	routes "github.com/threeport/django-threeport-module/pkg/api-server/v0/routes"
+	api_v0 "github.com/threeport/django-threeport-module/pkg/api/v0"
 	tp_api "github.com/threeport/threeport/pkg/api/v0"
 	tp_client_lib "github.com/threeport/threeport/pkg/client/lib/v0"
 	tp_client "github.com/threeport/threeport/pkg/client/v0"

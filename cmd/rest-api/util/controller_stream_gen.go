@@ -3,9 +3,9 @@
 package util
 
 import (
-	notif "django-threeport-module/internal/django/notif"
 	"fmt"
 	nats "github.com/nats-io/nats.go"
+	notif "github.com/threeport/django-threeport-module/internal/django/notif"
 )
 
 // Initialize the NATS Jet stream context with controller streams, each

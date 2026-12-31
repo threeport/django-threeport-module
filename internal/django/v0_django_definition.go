@@ -13,8 +13,8 @@ import (
 	controller "github.com/threeport/threeport/pkg/controller/v0"
 	encryption "github.com/threeport/threeport/pkg/encryption/v0"
 
-	v0 "django-threeport-module/pkg/api/v0"
-	client_v0 "django-threeport-module/pkg/client/v0"
+	v0 "github.com/threeport/django-threeport-module/pkg/api/v0"
+	client_v0 "github.com/threeport/django-threeport-module/pkg/client/v0"
 )
 
 // v0DjangoDefinitionCreated performs reconciliation when a v0 DjangoDefinition

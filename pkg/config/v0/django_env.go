@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	api_v0 "django-threeport-module/pkg/api/v0"
+	api_v0 "github.com/threeport/django-threeport-module/pkg/api/v0"
 	apilib "github.com/threeport/threeport/pkg/api/lib/v0"
 	encryption "github.com/threeport/threeport/pkg/encryption/v0"
 )

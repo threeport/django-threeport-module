@@ -3,10 +3,10 @@
 package cmd
 
 import (
-	version "django-threeport-module/internal/version"
-	installer "django-threeport-module/pkg/installer/v0"
 	"fmt"
 	cobra "github.com/spf13/cobra"
+	version "github.com/threeport/django-threeport-module/internal/version"
+	installer "github.com/threeport/django-threeport-module/pkg/installer/v0"
 	tptctl_cmd "github.com/threeport/threeport/cmd/tptctl/cmd"
 	cli "github.com/threeport/threeport/pkg/cli/v0"
 	client "github.com/threeport/threeport/pkg/client/v0"

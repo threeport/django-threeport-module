@@ -3,7 +3,7 @@
 package main
 
 import (
-	v0 "django-threeport-module/pkg/api/v0"
+	v0 "github.com/threeport/django-threeport-module/pkg/api/v0"
 	migrationtest "github.com/threeport/threeport/pkg/migrationtest/v0"
 	"testing"
 )

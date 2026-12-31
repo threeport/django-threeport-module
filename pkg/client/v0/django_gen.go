@@ -4,10 +4,10 @@ package v0
 
 import (
 	"bytes"
-	v0 "django-threeport-module/pkg/api/v0"
 	"encoding/json"
 	"errors"
 	"fmt"
+	v0 "github.com/threeport/django-threeport-module/pkg/api/v0"
 	tpapiserver_lib "github.com/threeport/threeport/pkg/api-server/lib/v0"
 	tpclient_lib "github.com/threeport/threeport/pkg/client/lib/v0"
 	tputil "github.com/threeport/threeport/pkg/util/v0"

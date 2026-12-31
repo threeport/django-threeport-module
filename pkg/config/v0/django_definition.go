@@ -3,10 +3,10 @@
 package v0
 
 import (
-	api_v0 "django-threeport-module/pkg/api/v0"
-	client_v0 "django-threeport-module/pkg/client/v0"
 	errors "errors"
 	"fmt"
+	api_v0 "github.com/threeport/django-threeport-module/pkg/api/v0"
+	client_v0 "github.com/threeport/django-threeport-module/pkg/client/v0"
 	tpapi_v0 "github.com/threeport/threeport/pkg/api/v0"
 	util "github.com/threeport/threeport/pkg/util/v0"
 	"k8s.io/apimachinery/pkg/util/validation"

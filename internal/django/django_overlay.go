@@ -7,7 +7,7 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	v0 "django-threeport-module/pkg/api/v0"
+	v0 "github.com/threeport/django-threeport-module/pkg/api/v0"
 )
 
 // appContainerName and migrateContainerName are the container names

@@ -3,8 +3,8 @@
 package util
 
 import (
-	version "django-threeport-module/internal/version"
 	echo "github.com/labstack/echo/v4"
+	version "github.com/threeport/django-threeport-module/internal/version"
 	"net/http"
 )
 

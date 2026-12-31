@@ -7,7 +7,7 @@ import (
 
 	goose "github.com/pressly/goose/v3"
 
-	v0 "django-threeport-module/pkg/api/v0"
+	v0 "github.com/threeport/django-threeport-module/pkg/api/v0"
 )
 
 // init registers the migration with goose at startup.
