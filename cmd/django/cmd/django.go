@@ -162,10 +162,6 @@ func init() {
 		&djangoOutput,
 		"output", "o", "tabular", "Output format for django objects. One of: [tabular, yaml, json]",
 	)
-	GetDjangosCmd.Flags().StringVarP(
-		&cliArgs.ControlPlaneName,
-		"control-plane-name", "i", "", "Optional. Name of control plane. Will default to current control plane if not provided.",
-	)
 	GetDjangosCmd.Flags().BoolVarP(
 		&djangoDecrypt,
 		"decrypt-secrets", "d", false, "Decrypt any encrypted secrets in output.",
@@ -237,10 +233,6 @@ func init() {
 		"stdin", false, "Read config from stdin instead of file.",
 	)
 	CreateDjangoCmd.Flags().StringVarP(
-		&cliArgs.ControlPlaneName,
-		"control-plane-name", "i", "", "Optional. Name of control plane. Will default to current control plane if not provided.",
-	)
-	CreateDjangoCmd.Flags().StringVarP(
 		&djangoVersion,
 		"version", "v", "v0", "Version of djangos object to create. One of: [v0]",
 	)
@@ -301,10 +293,6 @@ func init() {
 	DeleteDjangoCmd.Flags().StringVarP(
 		&djangoConfigPath,
 		"config", "c", "", "Path to file with django config.",
-	)
-	DeleteDjangoCmd.Flags().StringVarP(
-		&cliArgs.ControlPlaneName,
-		"control-plane-name", "i", "", "Optional. Name of control plane. Will default to current control plane if not provided.",
 	)
 	DeleteDjangoCmd.Flags().StringVarP(
 		&djangoVersion,
@@ -423,10 +411,6 @@ func init() {
 		&djangoOutput,
 		"output", "o", "tabular", "Output format for django definition objects. One of: [tabular, yaml, json]",
 	)
-	GetDjangoDefinitionsCmd.Flags().StringVarP(
-		&cliArgs.ControlPlaneName,
-		"control-plane-name", "i", "", "Optional. Name of control plane. Will default to current control plane if not provided.",
-	)
 	GetDjangoDefinitionsCmd.Flags().BoolVarP(
 		&djangoDecrypt,
 		"decrypt-secrets", "d", false, "Decrypt any encrypted secrets in output.",
@@ -484,10 +468,6 @@ func init() {
 	CreateDjangoDefinitionCmd.Flags().BoolVar(
 		&djangoStdin,
 		"stdin", false, "Read config from stdin instead of file.",
-	)
-	CreateDjangoDefinitionCmd.Flags().StringVarP(
-		&cliArgs.ControlPlaneName,
-		"control-plane-name", "i", "", "Optional. Name of control plane. Will default to current control plane if not provided.",
 	)
 	CreateDjangoDefinitionCmd.Flags().StringVarP(
 		&djangoVersion,
@@ -552,10 +532,6 @@ func init() {
 		"name", "n", "", "Name of existing django definition to replace.  If the name in the django definition config is different from the name provided here, the name of the existing object will be updated with the name in the config.",
 	)
 	ReplaceDjangoDefinitionCmd.MarkFlagRequired("name")
-	ReplaceDjangoDefinitionCmd.Flags().StringVarP(
-		&cliArgs.ControlPlaneName,
-		"control-plane-name", "i", "", "Optional. Name of control plane. Will default to current control plane if not provided.",
-	)
 	ReplaceDjangoDefinitionCmd.Flags().StringVarP(
 		&djangoVersion,
 		"version", "v", "v0", "Version of django definitions object to replace. One of: [v0]",
@@ -631,10 +607,6 @@ func init() {
 	DeleteDjangoDefinitionCmd.Flags().StringVarP(
 		&djangoName,
 		"name", "n", "", "Name of django definition.",
-	)
-	DeleteDjangoDefinitionCmd.Flags().StringVarP(
-		&cliArgs.ControlPlaneName,
-		"control-plane-name", "i", "", "Optional. Name of control plane. Will default to current control plane if not provided.",
 	)
 	DeleteDjangoDefinitionCmd.Flags().StringVarP(
 		&djangoVersion,
@@ -753,10 +725,6 @@ func init() {
 		&djangoOutput,
 		"output", "o", "tabular", "Output format for django instance objects. One of: [tabular, yaml, json]",
 	)
-	GetDjangoInstancesCmd.Flags().StringVarP(
-		&cliArgs.ControlPlaneName,
-		"control-plane-name", "i", "", "Optional. Name of control plane. Will default to current control plane if not provided.",
-	)
 	GetDjangoInstancesCmd.Flags().BoolVarP(
 		&djangoDecrypt,
 		"decrypt-secrets", "d", false, "Decrypt any encrypted secrets in output.",
@@ -814,10 +782,6 @@ func init() {
 	CreateDjangoInstanceCmd.Flags().BoolVar(
 		&djangoStdin,
 		"stdin", false, "Read config from stdin instead of file.",
-	)
-	CreateDjangoInstanceCmd.Flags().StringVarP(
-		&cliArgs.ControlPlaneName,
-		"control-plane-name", "i", "", "Optional. Name of control plane. Will default to current control plane if not provided.",
 	)
 	CreateDjangoInstanceCmd.Flags().StringVarP(
 		&djangoVersion,
@@ -882,10 +846,6 @@ func init() {
 		"name", "n", "", "Name of existing django instance to replace.  If the name in the django instance config is different from the name provided here, the name of the existing object will be updated with the name in the config.",
 	)
 	ReplaceDjangoInstanceCmd.MarkFlagRequired("name")
-	ReplaceDjangoInstanceCmd.Flags().StringVarP(
-		&cliArgs.ControlPlaneName,
-		"control-plane-name", "i", "", "Optional. Name of control plane. Will default to current control plane if not provided.",
-	)
 	ReplaceDjangoInstanceCmd.Flags().StringVarP(
 		&djangoVersion,
 		"version", "v", "v0", "Version of django instances object to replace. One of: [v0]",
@@ -961,10 +921,6 @@ func init() {
 	DeleteDjangoInstanceCmd.Flags().StringVarP(
 		&djangoName,
 		"name", "n", "", "Name of django instance.",
-	)
-	DeleteDjangoInstanceCmd.Flags().StringVarP(
-		&cliArgs.ControlPlaneName,
-		"control-plane-name", "i", "", "Optional. Name of control plane. Will default to current control plane if not provided.",
 	)
 	DeleteDjangoInstanceCmd.Flags().StringVarP(
 		&djangoVersion,

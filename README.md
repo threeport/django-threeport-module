@@ -219,12 +219,14 @@ subdomain attached to an instance.
 
 ## Threeport version
 
-This module is pinned to Threeport `v0.7.0`. The SDK that generates it
-emits calls to `ProcessCoreTaggedFields*`, which do not exist in `v0.6.1`.
+The Threeport version this module is built against is the
+`github.com/threeport/threeport` version in [go.mod](go.mod), and its generated
+code comes from the matching `threeport-sdk`.
 
-The installer copies secrets from the control plane it is installing into,
-including the message broker's `nats-ca-cert`, so install onto a control plane
-created by a `tptctl` from the same release.
+Install onto a control plane that runs the same Threeport version. The module API
+uses tables and columns that the control plane's own database migrations create,
+and the installer copies secrets from the control plane it is installing into,
+including the message broker's `nats-ca-cert`.
 
 ## Trying it out
 
@@ -258,8 +260,9 @@ tptctl django install -r localhost:5001
 dev images are in the local registry.
 
 The install goes into the control plane your current `tptctl` context is
-connected to, in whatever Kubernetes namespace that control plane runs. Make the
-target control plane current before installing.
+connected to, in whatever Kubernetes namespace that control plane runs. To use
+another control plane from your Threeport config, name it with
+`-i/--control-plane-name`, which means the same on every `tptctl django` command.
 
 #### Installing on a child control plane
 
@@ -267,25 +270,27 @@ A child control plane is installed through its parent. Connect to the parent and
 name the child:
 
 ```bash
-tptctl django install --control-plane-name my-child
+tptctl django install --child-control-plane-name my-child
 ```
 
 The command records the install on the parent, and the parent's controller runs
 it against the child, so it returns as soon as the install has started rather
-than when the module is running. Without `--control-plane-name` the module is
-installed on the control plane you are connected to.
+than when the module is running. Without `--child-control-plane-name` the module
+is installed on the control plane you are connected to.
+
+`--control-plane-name` used to name the child on this command. It now chooses the
+control plane to connect to, so update any script that installs on a child.
 
 The parent hands the child only the image namespace, image tag and module
-namespace, so `--debug` and `--image-pull-secret-file` are refused together with
-`--control-plane-name` rather than ignored. For a child that pulls from a private
-registry, install directly while connected to the child.
+namespace. `--debug` and `--image-pull-secret-file` have no effect together with
+`--child-control-plane-name`, and the command does not warn about it. For a child
+that pulls from a private registry, install directly while connected to the child.
+
+#### Module namespace
 
 `--module-namespace` installs the module into a Kubernetes namespace other than
 the default, `threeport-django`. The control plane passes it to this plugin
-itself when a module is not in its default namespace, so the flag has to exist
-even if you never type it. Both flags come from the install command that
-`threeport-sdk gen` scaffolds; this module's copy was regenerated with
-Threeport `v0.7.0`.
+itself when a module is not in its default namespace.
 
 ### 3. Deploy an application
 
@@ -345,24 +350,52 @@ still having instances attached.
 -delete` can still report that instances exist. Run it again after a few
 seconds.
 
+### 5. Uninstall the module
+
+```bash
+tptctl django uninstall
+```
+
+This removes the module's API and controller, its database tables, its Kubernetes
+namespace and its registration with the control plane. Add `--keep-data` to leave
+the tables in place for a later install.
+
+The uninstall is refused while any `DjangoDefinition` or `DjangoInstance` exists,
+including one still being deleted. Delete them first and wait until they are gone.
+If the uninstall is interrupted, run the same command again to finish it. The
+module can't be installed again until it has finished.
+
+To uninstall from a child control plane, connect to the child itself with
+`--control-plane-name`. It can't be done through the parent.
+
+An installed module that was built before this command existed has to be updated,
+by installing the current version over it, before it is uninstalled.
+
 ## Development
 
 ```bash
+mage install:threeportSdk                    # install the SDK that go.mod pins
 threeport-sdk gen --config sdk-config.yaml   # regenerate after changing pkg/api
 go build ./...
 mage build:plugin                            # build the tptctl plugin
 ```
 
-`threeport-sdk` must be the same version as the `github.com/threeport/threeport`
-pin in `go.mod`; check with `threeport-sdk version`. To build it from the pinned
-tag:
+`threeport-sdk` must match the `github.com/threeport/threeport` version in
+`go.mod`. Run `mage install:threeportSdk` again whenever that version changes. It
+replaces the `threeport-sdk` in your Go `bin` directory. If mage doesn't compile
+after a version change, see [If Mage Does Not
+Compile](https://github.com/threeport/threeport/blob/0.8/docs/docs/sdk/install.md#if-mage-does-not-compile).
+
+Files ending in `_gen.go` are regenerated every time, so don't edit them. On every
+pull request, the [Threeport SDK Check](.github/workflows/threeport-sdk-check.yml)
+workflow fails if generated code is out of date, then builds and tests the module.
+To check for drift locally:
 
 ```bash
-GOBIN=$(mktemp -d) go install github.com/threeport/threeport/cmd/sdk@v0.7.0
+threeport-sdk gen --check --config sdk-config.yaml
 ```
 
-That binary is named `sdk`; rename it to `threeport-sdk` or call it as is. `go
-build ./...` reports an error for `magefiles` (mage supplies its own `main`);
+`go build ./...` reports an error for `magefiles` (mage supplies its own `main`);
 use `mage -l` to check that package compiles.
 
 To cut a release, see [docs/release.md](docs/release.md).
