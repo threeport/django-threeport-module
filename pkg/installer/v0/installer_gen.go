@@ -7,9 +7,11 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	api_v0 "django-threeport-module/pkg/api/v0"
+	client_v0 "django-threeport-module/pkg/client/v0"
 	"encoding/base64"
 	"encoding/pem"
 	"fmt"
+	tp_api "github.com/threeport/threeport/pkg/api/v0"
 	tp_auth "github.com/threeport/threeport/pkg/auth/v0"
 	v0 "github.com/threeport/threeport/pkg/cli/v0"
 	client_lib "github.com/threeport/threeport/pkg/client/lib/v0"
@@ -89,6 +91,40 @@ type Installer struct {
 	// Secret from each component's imagePullSecrets so the kubelet
 	// can pull images from a private registry.
 	ImagePullSecretFile string
+
+	// The module's install hooks, called at fixed points of the install.
+	// NewInstaller sets the module's hooks, or no-op hooks when the module
+	// has none.
+	Hooks tp_installer.ModuleInstallHooks
+
+	// The loaded Threeport config, a *cli.ThreeportConfig, given to hooks.
+	ThreeportConfig any
+
+	// The name of the control plane in the Threeport config that the
+	// install is connected to, given to hooks.
+	ControlPlaneName string
+
+	// The Kubernetes runtime instance that hosts the control plane, given
+	// to hooks.
+	KubernetesRuntimeInstance *tp_api.KubernetesRuntimeInstance
+
+	// The module's install config, which the install command fills from the
+	// module's defaults, the install config file and the module's flags.  Hooks
+	// get it, and the installer stores it after the install.  Nil when the
+	// module has no install config.
+	InstallConfig any
+
+	// If true, an uninstall leaves the module's tables in the control
+	// plane's database.
+	KeepData bool
+}
+
+// NewHooks returns the module's install hooks, or no-op hooks when the module
+// has none.  The install command registers the hooks' flags and fills their
+// install config, and the installer it builds must hold the same hooks, so the
+// command takes them from here and gives them to the installer.
+func NewHooks() tp_installer.ModuleInstallHooks {
+	return &tp_installer.ModuleInstallHooksBase{}
 }
 
 // getImagePullPolicy returns Always when Debug is true so a moving
@@ -106,6 +142,7 @@ func NewInstaller(
 	restMapper *meta.RESTMapper,
 ) *Installer {
 	defaultInstaller := Installer{
+		Hooks:              NewHooks(),
 		KubeClient:         kubeClient,
 		KubeRestMapper:     restMapper,
 		ModuleNamespace:    defaultNamespace,
@@ -115,18 +152,71 @@ func NewInstaller(
 	return &defaultInstaller
 }
 
+// hookContext returns what the installer gives its hooks.
+func (i *Installer) hookContext() *tp_installer.ModuleInstallContext {
+	return &tp_installer.ModuleInstallContext{
+		ApiClient:                 i.ApiClient,
+		ApiEndpoint:               i.ApiEndpoint,
+		AuthEnabled:               i.AuthEnabled,
+		ControlPlaneName:          i.ControlPlaneName,
+		ControlPlaneNamespace:     i.ThreeportNamespace,
+		ImageNamespace:            i.ControlPlaneImageRepo,
+		ImageTag:                  i.ControlPlaneImageTag,
+		InstallConfig:             i.InstallConfig,
+		KubeClient:                i.KubeClient,
+		KubeRestMapper:            i.KubeRestMapper,
+		KubernetesRuntimeInstance: i.KubernetesRuntimeInstance,
+		ModuleNamespace:           i.ModuleNamespace,
+		ThreeportConfig:           i.ThreeportConfig,
+	}
+}
+
+// findThreeportNamespace sets ThreeportNamespace to the namespace of the control
+// plane the API client is connected to, unless the caller set another one.
+func (i *Installer) findThreeportNamespace() error {
+	if i.ThreeportNamespace != defaultThreeportNamespace || i.ApiClient == nil || i.ApiEndpoint == "" {
+		return nil
+	}
+	controlPlane, err := tp_client.GetSelfControlPlaneInstance(i.ApiClient, i.ApiEndpoint)
+	if err != nil {
+		return fmt.Errorf("failed to get the connected control plane: %w", err)
+	}
+	if controlPlane.Namespace != nil && *controlPlane.Namespace != "" {
+		i.ThreeportNamespace = *controlPlane.Namespace
+	}
+
+	return nil
+}
+
 // InstallDjangoModule installs the controller and API for the django module.
 func (i *Installer) InstallDjangoModule() error {
 	// install against the control plane the API client is connected to, so a
 	// child control plane's own secrets are copied and not the default's
-	if i.ThreeportNamespace == defaultThreeportNamespace && i.ApiClient != nil && i.ApiEndpoint != "" {
-		controlPlane, err := tp_client.GetSelfControlPlaneInstance(i.ApiClient, i.ApiEndpoint)
-		if err != nil {
-			return fmt.Errorf("failed to get the control plane to install into: %w", err)
-		}
-		if controlPlane.Namespace != nil && *controlPlane.Namespace != "" {
-			i.ThreeportNamespace = *controlPlane.Namespace
-		}
+	if err := i.findThreeportNamespace(); err != nil {
+		return err
+	}
+
+	// the context for the module's hooks, with the control plane namespace
+	// the install resolved
+	hookCtx := i.hookContext()
+
+	// validate the install config before anything in the cluster changes.  What
+	// ran above only reads from it
+	if err := i.Hooks.Validate(hookCtx); err != nil {
+		return fmt.Errorf("invalid install config: %w", err)
+	}
+
+	// refuse a module whose uninstall hasn't finished, which would remove what
+	// this install creates
+	if err := tp_installer.RejectUninstallingModule(
+		i.KubeClient,
+		i.ApiClient,
+		i.ApiEndpoint,
+		i.ThreeportNamespace,
+		"django",
+		"threeport.io/django-module-api",
+	); err != nil {
+		return err
 	}
 
 	// refuse a namespace another control plane owns
@@ -157,6 +247,11 @@ func (i *Installer) InstallDjangoModule() error {
 		*i.KubeRestMapper,
 	); err != nil {
 		return fmt.Errorf("failed to create/update django module namespace: %w", err)
+	}
+
+	// run the module's pre-install hook, now the module namespace exists
+	if err := i.Hooks.PreInstall(hookCtx); err != nil {
+		return fmt.Errorf("pre-install hook failed: %w", err)
 	}
 
 	// admit this module's API server, from this namespace only, to the
@@ -491,7 +586,7 @@ func (i *Installer) InstallDjangoModule() error {
 									"-c",
 									fmt.Sprintf("cockroach sql --certs-dir=/etc/threeport/db-certs --host crdb.%s.svc.cluster.local --port 26257 -f /etc/threeport/db-create/db.sql", i.ThreeportNamespace),
 								},
-								"image":           "docker.io/cockroachdb/cockroach:v23.1.14",
+								"image":           fmt.Sprintf("docker.io/cockroachdb/cockroach:%s", tp_installer.DatabaseImageTag),
 								"imagePullPolicy": i.getImagePullPolicy(),
 								"name":            "db-init",
 								"volumeMounts": []interface{}{
@@ -541,6 +636,11 @@ func (i *Installer) InstallDjangoModule() error {
 		},
 	}
 
+	// let the module's hooks change the manifest before it is applied
+	if err := tp_installer.ApplyComponentHook(i.Hooks, hookCtx, apiServerName, djangoApiDeploy); err != nil {
+		return err
+	}
+
 	if _, err := kube.CreateOrUpdateResource(djangoApiDeploy, i.KubeClient, *i.KubeRestMapper); err != nil {
 		return fmt.Errorf("failed to create/update django API deployment: %w", err)
 	}
@@ -584,6 +684,11 @@ func (i *Installer) InstallDjangoModule() error {
 			},
 		},
 	}
+	// let the module's hooks change the manifest before it is applied
+	if err := tp_installer.ApplyComponentHook(i.Hooks, hookCtx, apiServerName, djangoApiService); err != nil {
+		return err
+	}
+
 	if _, err := kube.CreateOrUpdateResource(djangoApiService, i.KubeClient, *i.KubeRestMapper); err != nil {
 		return fmt.Errorf("failed to create/updated django API service: %w", err)
 	}
@@ -675,6 +780,11 @@ func (i *Installer) InstallDjangoModule() error {
 		},
 	}
 
+	// let the module's hooks change the manifest before it is applied
+	if err := tp_installer.ApplyComponentHook(i.Hooks, hookCtx, "threeport-django-django-controller", DjangoControllerDeploy); err != nil {
+		return err
+	}
+
 	if _, err := kube.CreateOrUpdateResource(DjangoControllerDeploy, i.KubeClient, *i.KubeRestMapper); err != nil {
 		return fmt.Errorf("failed to create/update django controller deployment: %w", err)
 	}
@@ -711,7 +821,52 @@ func (i *Installer) InstallDjangoModule() error {
 	}
 	v0.Info("Django module API is running")
 
+	// run the module's post-install hook, now the module API answers
+	if err := i.Hooks.PostInstall(hookCtx); err != nil {
+		return fmt.Errorf("post-install hook failed: %w", err)
+	}
+
+	// keep the install config in the control plane's namespace, so a later install
+	// of this module can start from it
+	if i.InstallConfig != nil {
+		if err := tp_installer.StoreModuleInstallInputs(
+			i.KubeClient,
+			*i.KubeRestMapper,
+			i.ThreeportNamespace,
+			"django",
+			i.InstallConfig,
+		); err != nil {
+			return err
+		}
+	}
+
 	return nil
+}
+
+// UninstallDjangoModule removes the django module from the control plane the API client
+// is connected to: its deployments, its tables unless KeepData is set, its
+// namespace and its registration.  It is refused while any object the module
+// serves exists.  One that was interrupted finishes when it is called again.
+func (i *Installer) UninstallDjangoModule() error {
+	if err := i.findThreeportNamespace(); err != nil {
+		return err
+	}
+
+	return tp_installer.UninstallModule(tp_installer.ModuleUninstall{
+		ApiServerName: apiServerName,
+		Context:       i.hookContext(),
+		ControllerNames: []string{
+			"threeport-django-django-controller",
+		},
+		Hooks:         i.Hooks,
+		KeepData:      i.KeepData,
+		Module:        "django",
+		ModuleApiName: "threeport.io/django-module-api",
+		Objects: []tp_installer.ModuleObjectType{
+			tp_installer.ModuleObjects("v0.DjangoDefinition", client_v0.GetDjangoDefinitions),
+			tp_installer.ModuleObjects("v0.DjangoInstance", client_v0.GetDjangoInstances),
+		},
+	})
 }
 
 // getApiCa gets the Threeport API CA cert secret from the Kubernetes cluster

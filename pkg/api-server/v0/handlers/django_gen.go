@@ -68,10 +68,29 @@ func (h Handler) AddDjangoDefinition(c echo.Context) error {
 	}
 
 	// persist to DB
-	if result := h.Handler.Write(c, func(db *gorm.DB) *gorm.DB {
+	if result := h.Handler.WriteNotify(c, func(db *gorm.DB) (*tpapiserver_lib.Notification, error) {
 		// clear id so a retried create does not reuse a rolled-back key
 		djangoDefinition.ID = nil
-		return db.Create(&djangoDefinition)
+
+		// an uninstall drops the tables once it finds no objects, so the check
+		// shares the insert's transaction
+		if err := tpapiserver_lib.RefuseCreateDuringUninstall(db, "threeport.io/django-module-api"); err != nil {
+			return nil, err
+		}
+
+		if err := db.Create(&djangoDefinition).Error; err != nil {
+			return nil, err
+		}
+
+		// notify controller if reconciliation is required
+		if *djangoDefinition.Reconciled {
+			return nil, nil
+		}
+		return tpapiserver_lib.NewNotification(
+			&djangoDefinition,
+			notifications.NotificationOperationCreated,
+			notif.DjangoDefinitionCreateSubject,
+		)
 	}); result.Error != nil {
 		h.Handler.Logger.Error("handler error: error creating object", zap.Error(result.Error))
 		// check if this is a custom HTTP error with specific status code
@@ -97,20 +116,6 @@ func (h Handler) AddDjangoDefinition(c echo.Context) error {
 	if err := tpapiserver_lib.AfterCommitCreate(h.Handler.DB, &djangoDefinition); err != nil {
 		h.Handler.Logger.Error("handler error: error reconciling process state after commit", zap.Error(err))
 		return tpapiserver_lib.ResponseStatus500(c, nil, err, fullyQualifiedType)
-	}
-
-	// notify controller if reconciliation is required
-	if !*djangoDefinition.Reconciled {
-		notifPayload, err := djangoDefinition.NotificationPayload(
-			notifications.NotificationOperationCreated,
-			false,
-			time.Now().Unix(),
-		)
-		if err != nil {
-			h.Handler.Logger.Error("handler error: error creating NATS notification", zap.Error(err))
-			return tpapiserver_lib.ResponseStatus500(c, nil, err, fullyQualifiedType)
-		}
-		h.Handler.JS.Publish(notif.DjangoDefinitionCreateSubject, *notifPayload)
 	}
 
 	response, err := tpapiserver_lib.CreateResponse(
@@ -334,9 +339,25 @@ func (h Handler) UpdateDjangoDefinition(c echo.Context) error {
 	// snapshot the loaded row before this update.
 	prevDjangoDefinition := tpapi_v0_lib.NotifySnapshot(existingDjangoDefinition)
 
+	// the fields that changed, for the warning below
+	var changed []string
 	// update object in database
-	if result := h.Handler.Write(c, func(db *gorm.DB) *gorm.DB {
-		return db.Model(&existingDjangoDefinition).Updates(&updatedDjangoDefinition)
+	if result := h.Handler.WriteNotify(c, func(db *gorm.DB) (*tpapiserver_lib.Notification, error) {
+		if err := db.Model(&existingDjangoDefinition).Updates(&updatedDjangoDefinition).Error; err != nil {
+			return nil, err
+		}
+
+		// notify controller if the update is notifiable
+		var notify bool
+		notify, changed = tpapi_v0_lib.ObjectUpdateNotifiable(prevDjangoDefinition, existingDjangoDefinition)
+		if !notify {
+			return nil, nil
+		}
+		return tpapiserver_lib.NewNotification(
+			&existingDjangoDefinition,
+			notifications.NotificationOperationUpdated,
+			notif.DjangoDefinitionUpdateSubject,
+		)
 	}); result.Error != nil {
 		h.Handler.Logger.Error("handler error: error updating object", zap.Error(result.Error))
 		// check if this is a custom HTTP error with specific status code
@@ -355,23 +376,9 @@ func (h Handler) UpdateDjangoDefinition(c echo.Context) error {
 		)
 	}
 
-	// notify controller if the update is notifiable
-	notify, changed := tpapi_v0_lib.ObjectUpdateNotifiable(prevDjangoDefinition, existingDjangoDefinition)
 	// log other fields changed when reconciled becomes true
 	if len(changed) > 0 {
 		h.Handler.Logger.Warn("reconciled became true with other fields changed", zap.Strings("fields", changed))
-	}
-	if notify {
-		notifPayload, err := existingDjangoDefinition.NotificationPayload(
-			notifications.NotificationOperationUpdated,
-			false,
-			time.Now().Unix(),
-		)
-		if err != nil {
-			h.Handler.Logger.Error("handler error: error creating NATS notification", zap.Error(err))
-			return tpapiserver_lib.ResponseStatus500(c, nil, err, fullyQualifiedType)
-		}
-		h.Handler.JS.Publish(notif.DjangoDefinitionUpdateSubject, *notifPayload)
 	}
 
 	response, err := tpapiserver_lib.CreateResponse(
@@ -443,10 +450,31 @@ func (h Handler) ReplaceDjangoDefinition(c echo.Context) error {
 	// snapshot the loaded row before this replace.
 	prevDjangoDefinition := tpapi_v0_lib.NotifySnapshot(existingDjangoDefinition)
 
+	// the fields that changed, for the warning below
+	var changed []string
 	// persist provided data
 	updatedDjangoDefinition.ID = existingDjangoDefinition.ID
-	if result := h.Handler.Write(c, func(db *gorm.DB) *gorm.DB {
-		return db.Session(&gorm.Session{FullSaveAssociations: false}).Omit("CreatedAt", "DeletedAt").Save(&updatedDjangoDefinition)
+	if result := h.Handler.WriteNotify(c, func(db *gorm.DB) (*tpapiserver_lib.Notification, error) {
+		if err := db.Session(&gorm.Session{FullSaveAssociations: false}).Omit("CreatedAt", "DeletedAt").Save(&updatedDjangoDefinition).Error; err != nil {
+			return nil, err
+		}
+
+		// reload updated data from DB
+		if err := db.First(&existingDjangoDefinition, djangoDefinitionID).Error; err != nil {
+			return nil, err
+		}
+
+		// notify controller if the update is notifiable
+		var notify bool
+		notify, changed = tpapi_v0_lib.ObjectUpdateNotifiable(prevDjangoDefinition, existingDjangoDefinition)
+		if !notify {
+			return nil, nil
+		}
+		return tpapiserver_lib.NewNotification(
+			&existingDjangoDefinition,
+			notifications.NotificationOperationUpdated,
+			notif.DjangoDefinitionUpdateSubject,
+		)
 	}); result.Error != nil {
 		h.Handler.Logger.Error("handler error: error persisting object", zap.Error(result.Error))
 		// check if this is a custom HTTP error with specific status code
@@ -465,32 +493,9 @@ func (h Handler) ReplaceDjangoDefinition(c echo.Context) error {
 		)
 	}
 
-	// reload updated data from DB
-	if result := h.Handler.RequestDB(c).First(&existingDjangoDefinition, djangoDefinitionID); result.Error != nil {
-		if errors.Is(result.Error, gorm.ErrRecordNotFound) {
-			return tpapiserver_lib.ResponseStatus404(c, nil, result.Error, fullyQualifiedType)
-		}
-		h.Handler.Logger.Error("handler error: error finding object", zap.Error(result.Error))
-		return tpapiserver_lib.ResponseStatus500(c, nil, result.Error, fullyQualifiedType)
-	}
-
-	// notify controller if the update is notifiable
-	notify, changed := tpapi_v0_lib.ObjectUpdateNotifiable(prevDjangoDefinition, existingDjangoDefinition)
 	// log other fields changed when reconciled becomes true
 	if len(changed) > 0 {
 		h.Handler.Logger.Warn("reconciled became true with other fields changed", zap.Strings("fields", changed))
-	}
-	if notify {
-		notifPayload, err := existingDjangoDefinition.NotificationPayload(
-			notifications.NotificationOperationUpdated,
-			false,
-			time.Now().Unix(),
-		)
-		if err != nil {
-			h.Handler.Logger.Error("handler error: error creating NATS notification", zap.Error(err))
-			return tpapiserver_lib.ResponseStatus500(c, nil, err, fullyQualifiedType)
-		}
-		h.Handler.JS.Publish(notif.DjangoDefinitionUpdateSubject, *notifPayload)
 	}
 
 	response, err := tpapiserver_lib.CreateResponse(
@@ -571,23 +576,20 @@ func (h Handler) DeleteDjangoDefinition(c echo.Context) error {
 				DeletionScheduled: &timestamp,
 				Reconciled:        &reconciled,
 			}}
-		if result := h.Handler.Write(c, func(db *gorm.DB) *gorm.DB {
-			return db.Model(&djangoDefinition).Updates(&scheduledDjangoDefinition)
+		if result := h.Handler.WriteNotify(c, func(db *gorm.DB) (*tpapiserver_lib.Notification, error) {
+			if err := db.Model(&djangoDefinition).Updates(&scheduledDjangoDefinition).Error; err != nil {
+				return nil, err
+			}
+			// notify controller
+			return tpapiserver_lib.NewNotification(
+				&djangoDefinition,
+				notifications.NotificationOperationDeleted,
+				notif.DjangoDefinitionDeleteSubject,
+			)
 		}); result.Error != nil {
 			h.Handler.Logger.Error("handler error: error creating scheduled deletion", zap.Error(result.Error))
 			return tpapiserver_lib.ResponseStatus500(c, nil, result.Error, fullyQualifiedType)
 		}
-		// notify controller
-		notifPayload, err := djangoDefinition.NotificationPayload(
-			notifications.NotificationOperationDeleted,
-			false,
-			time.Now().Unix(),
-		)
-		if err != nil {
-			h.Handler.Logger.Error("handler error: error creating NATS notification", zap.Error(err))
-			return tpapiserver_lib.ResponseStatus500(c, nil, err, fullyQualifiedType)
-		}
-		h.Handler.JS.Publish(notif.DjangoDefinitionDeleteSubject, *notifPayload)
 	} else {
 		if djangoDefinition.DeletionConfirmed == nil {
 			// if deletion scheduled but not reconciled, return 409 - deletion
@@ -694,10 +696,29 @@ func (h Handler) AddDjangoInstance(c echo.Context) error {
 	}
 
 	// persist to DB
-	if result := h.Handler.Write(c, func(db *gorm.DB) *gorm.DB {
+	if result := h.Handler.WriteNotify(c, func(db *gorm.DB) (*tpapiserver_lib.Notification, error) {
 		// clear id so a retried create does not reuse a rolled-back key
 		djangoInstance.ID = nil
-		return db.Create(&djangoInstance)
+
+		// an uninstall drops the tables once it finds no objects, so the check
+		// shares the insert's transaction
+		if err := tpapiserver_lib.RefuseCreateDuringUninstall(db, "threeport.io/django-module-api"); err != nil {
+			return nil, err
+		}
+
+		if err := db.Create(&djangoInstance).Error; err != nil {
+			return nil, err
+		}
+
+		// notify controller if reconciliation is required
+		if *djangoInstance.Reconciled {
+			return nil, nil
+		}
+		return tpapiserver_lib.NewNotification(
+			&djangoInstance,
+			notifications.NotificationOperationCreated,
+			notif.DjangoInstanceCreateSubject,
+		)
 	}); result.Error != nil {
 		h.Handler.Logger.Error("handler error: error creating object", zap.Error(result.Error))
 		// check if this is a custom HTTP error with specific status code
@@ -723,20 +744,6 @@ func (h Handler) AddDjangoInstance(c echo.Context) error {
 	if err := tpapiserver_lib.AfterCommitCreate(h.Handler.DB, &djangoInstance); err != nil {
 		h.Handler.Logger.Error("handler error: error reconciling process state after commit", zap.Error(err))
 		return tpapiserver_lib.ResponseStatus500(c, nil, err, fullyQualifiedType)
-	}
-
-	// notify controller if reconciliation is required
-	if !*djangoInstance.Reconciled {
-		notifPayload, err := djangoInstance.NotificationPayload(
-			notifications.NotificationOperationCreated,
-			false,
-			time.Now().Unix(),
-		)
-		if err != nil {
-			h.Handler.Logger.Error("handler error: error creating NATS notification", zap.Error(err))
-			return tpapiserver_lib.ResponseStatus500(c, nil, err, fullyQualifiedType)
-		}
-		h.Handler.JS.Publish(notif.DjangoInstanceCreateSubject, *notifPayload)
 	}
 
 	response, err := tpapiserver_lib.CreateResponse(
@@ -960,9 +967,25 @@ func (h Handler) UpdateDjangoInstance(c echo.Context) error {
 	// snapshot the loaded row before this update.
 	prevDjangoInstance := tpapi_v0_lib.NotifySnapshot(existingDjangoInstance)
 
+	// the fields that changed, for the warning below
+	var changed []string
 	// update object in database
-	if result := h.Handler.Write(c, func(db *gorm.DB) *gorm.DB {
-		return db.Model(&existingDjangoInstance).Updates(&updatedDjangoInstance)
+	if result := h.Handler.WriteNotify(c, func(db *gorm.DB) (*tpapiserver_lib.Notification, error) {
+		if err := db.Model(&existingDjangoInstance).Updates(&updatedDjangoInstance).Error; err != nil {
+			return nil, err
+		}
+
+		// notify controller if the update is notifiable
+		var notify bool
+		notify, changed = tpapi_v0_lib.ObjectUpdateNotifiable(prevDjangoInstance, existingDjangoInstance)
+		if !notify {
+			return nil, nil
+		}
+		return tpapiserver_lib.NewNotification(
+			&existingDjangoInstance,
+			notifications.NotificationOperationUpdated,
+			notif.DjangoInstanceUpdateSubject,
+		)
 	}); result.Error != nil {
 		h.Handler.Logger.Error("handler error: error updating object", zap.Error(result.Error))
 		// check if this is a custom HTTP error with specific status code
@@ -981,23 +1004,9 @@ func (h Handler) UpdateDjangoInstance(c echo.Context) error {
 		)
 	}
 
-	// notify controller if the update is notifiable
-	notify, changed := tpapi_v0_lib.ObjectUpdateNotifiable(prevDjangoInstance, existingDjangoInstance)
 	// log other fields changed when reconciled becomes true
 	if len(changed) > 0 {
 		h.Handler.Logger.Warn("reconciled became true with other fields changed", zap.Strings("fields", changed))
-	}
-	if notify {
-		notifPayload, err := existingDjangoInstance.NotificationPayload(
-			notifications.NotificationOperationUpdated,
-			false,
-			time.Now().Unix(),
-		)
-		if err != nil {
-			h.Handler.Logger.Error("handler error: error creating NATS notification", zap.Error(err))
-			return tpapiserver_lib.ResponseStatus500(c, nil, err, fullyQualifiedType)
-		}
-		h.Handler.JS.Publish(notif.DjangoInstanceUpdateSubject, *notifPayload)
 	}
 
 	response, err := tpapiserver_lib.CreateResponse(
@@ -1069,10 +1078,31 @@ func (h Handler) ReplaceDjangoInstance(c echo.Context) error {
 	// snapshot the loaded row before this replace.
 	prevDjangoInstance := tpapi_v0_lib.NotifySnapshot(existingDjangoInstance)
 
+	// the fields that changed, for the warning below
+	var changed []string
 	// persist provided data
 	updatedDjangoInstance.ID = existingDjangoInstance.ID
-	if result := h.Handler.Write(c, func(db *gorm.DB) *gorm.DB {
-		return db.Session(&gorm.Session{FullSaveAssociations: false}).Omit("CreatedAt", "DeletedAt").Save(&updatedDjangoInstance)
+	if result := h.Handler.WriteNotify(c, func(db *gorm.DB) (*tpapiserver_lib.Notification, error) {
+		if err := db.Session(&gorm.Session{FullSaveAssociations: false}).Omit("CreatedAt", "DeletedAt").Save(&updatedDjangoInstance).Error; err != nil {
+			return nil, err
+		}
+
+		// reload updated data from DB
+		if err := db.First(&existingDjangoInstance, djangoInstanceID).Error; err != nil {
+			return nil, err
+		}
+
+		// notify controller if the update is notifiable
+		var notify bool
+		notify, changed = tpapi_v0_lib.ObjectUpdateNotifiable(prevDjangoInstance, existingDjangoInstance)
+		if !notify {
+			return nil, nil
+		}
+		return tpapiserver_lib.NewNotification(
+			&existingDjangoInstance,
+			notifications.NotificationOperationUpdated,
+			notif.DjangoInstanceUpdateSubject,
+		)
 	}); result.Error != nil {
 		h.Handler.Logger.Error("handler error: error persisting object", zap.Error(result.Error))
 		// check if this is a custom HTTP error with specific status code
@@ -1091,32 +1121,9 @@ func (h Handler) ReplaceDjangoInstance(c echo.Context) error {
 		)
 	}
 
-	// reload updated data from DB
-	if result := h.Handler.RequestDB(c).First(&existingDjangoInstance, djangoInstanceID); result.Error != nil {
-		if errors.Is(result.Error, gorm.ErrRecordNotFound) {
-			return tpapiserver_lib.ResponseStatus404(c, nil, result.Error, fullyQualifiedType)
-		}
-		h.Handler.Logger.Error("handler error: error finding object", zap.Error(result.Error))
-		return tpapiserver_lib.ResponseStatus500(c, nil, result.Error, fullyQualifiedType)
-	}
-
-	// notify controller if the update is notifiable
-	notify, changed := tpapi_v0_lib.ObjectUpdateNotifiable(prevDjangoInstance, existingDjangoInstance)
 	// log other fields changed when reconciled becomes true
 	if len(changed) > 0 {
 		h.Handler.Logger.Warn("reconciled became true with other fields changed", zap.Strings("fields", changed))
-	}
-	if notify {
-		notifPayload, err := existingDjangoInstance.NotificationPayload(
-			notifications.NotificationOperationUpdated,
-			false,
-			time.Now().Unix(),
-		)
-		if err != nil {
-			h.Handler.Logger.Error("handler error: error creating NATS notification", zap.Error(err))
-			return tpapiserver_lib.ResponseStatus500(c, nil, err, fullyQualifiedType)
-		}
-		h.Handler.JS.Publish(notif.DjangoInstanceUpdateSubject, *notifPayload)
 	}
 
 	response, err := tpapiserver_lib.CreateResponse(
@@ -1191,23 +1198,20 @@ func (h Handler) DeleteDjangoInstance(c echo.Context) error {
 				DeletionScheduled: &timestamp,
 				Reconciled:        &reconciled,
 			}}
-		if result := h.Handler.Write(c, func(db *gorm.DB) *gorm.DB {
-			return db.Model(&djangoInstance).Updates(&scheduledDjangoInstance)
+		if result := h.Handler.WriteNotify(c, func(db *gorm.DB) (*tpapiserver_lib.Notification, error) {
+			if err := db.Model(&djangoInstance).Updates(&scheduledDjangoInstance).Error; err != nil {
+				return nil, err
+			}
+			// notify controller
+			return tpapiserver_lib.NewNotification(
+				&djangoInstance,
+				notifications.NotificationOperationDeleted,
+				notif.DjangoInstanceDeleteSubject,
+			)
 		}); result.Error != nil {
 			h.Handler.Logger.Error("handler error: error creating scheduled deletion", zap.Error(result.Error))
 			return tpapiserver_lib.ResponseStatus500(c, nil, result.Error, fullyQualifiedType)
 		}
-		// notify controller
-		notifPayload, err := djangoInstance.NotificationPayload(
-			notifications.NotificationOperationDeleted,
-			false,
-			time.Now().Unix(),
-		)
-		if err != nil {
-			h.Handler.Logger.Error("handler error: error creating NATS notification", zap.Error(err))
-			return tpapiserver_lib.ResponseStatus500(c, nil, err, fullyQualifiedType)
-		}
-		h.Handler.JS.Publish(notif.DjangoInstanceDeleteSubject, *notifPayload)
 	} else {
 		if djangoInstance.DeletionConfirmed == nil {
 			// if deletion scheduled but not reconciled, return 409 - deletion
